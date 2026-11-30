@@ -8,10 +8,11 @@ import type { ReactElement } from "react";
 import { NextRequest, NextResponse } from "next/server";
 import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
 import { getCurrentUser } from "@/lib/auth";
+import { getContractNoteTemplate } from "@/lib/data/contract-note-template";
 import { getQuoteById } from "@/lib/data/quotes";
 import { QuoteDocument, type QuoteDocumentItem } from "@/lib/pdf/quote-document";
 import { toPdfImageSource } from "@/lib/pdf/pdf-image";
-import { DEFAULT_SELLER_PARTY, type QuotePartyInfo } from "@/lib/pdf/party-info";
+import { getQuotePartyInfo, type QuotePartyInfo } from "@/lib/pdf/party-info";
 import type { QuoteLineItem } from "@/lib/types";
 
 // Renders the exact PDF that would be emailed to the customer, using the
@@ -36,14 +37,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!Array.isArray(items) || items.length === 0) {
     return NextResponse.json({ error: "Danh sách sản phẩm không hợp lệ" }, { status: 400 });
   }
+  if (partyOverrides?.contractNote !== undefined && typeof partyOverrides.contractNote !== "string") {
+    return NextResponse.json({ error: "Ghi chú hợp đồng không hợp lệ" }, { status: 400 });
+  }
 
-  const party: QuotePartyInfo = {
-    ...DEFAULT_SELLER_PARTY,
-    buyerName: quote.customerName,
-    buyerPhone: quote.customerPhone,
-    buyerAddress: quote.address ?? "",
-    ...partyOverrides,
-  };
+  const contractNote = partyOverrides?.contractNote ?? quote.quotedParty?.contractNote ?? await getContractNoteTemplate();
+  const party: QuotePartyInfo = { ...getQuotePartyInfo(quote), ...partyOverrides, contractNote };
 
   const previewQuote = { ...quote, quotedItems: items, quotedNote: note };
   const pdfItems: QuoteDocumentItem[] = await Promise.all(

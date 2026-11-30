@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getQuoteCodesByAdmin, getQuoteCodeByCode } from "@/lib/data/quote-codes";
-import type { QuotePartyInfo } from "@/lib/pdf/party-info";
+import { getContractNoteTemplate } from "@/lib/data/contract-note-template";
+import { getQuotePartyInfo, type QuotePartyInfo } from "@/lib/pdf/party-info";
 import type { QuoteLineItem, QuoteRequest, QuoteRequestItem, QuoteStatus } from "@/lib/types";
 
 interface QuoteRow {
@@ -281,6 +282,11 @@ export async function saveQuotePricing(
   if (!existing) return undefined;
 
   const quotedTotal = quotedItems.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+  const party = quotedParty ?? (
+    existing.status !== "sent" && existing.quotedParty?.contractNote === undefined
+      ? getQuotePartyInfo(existing, await getContractNoteTemplate())
+      : undefined
+  );
 
   const { data, error } = await admin
     .from("quotes")
@@ -290,10 +296,7 @@ export async function saveQuotePricing(
       quoted_note: quotedNote ?? null,
       status: existing.status === "sent" ? "sent" : "quoted",
       quoted_at: new Date().toISOString(),
-      // Only touch quoted_party/customer_email when explicitly given (e.g.
-      // preview/send after the party-confirm dialog) — a plain draft save
-      // has neither and must not wipe out what was previously confirmed.
-      ...(quotedParty !== undefined ? { quoted_party: quotedParty } : {}),
+      ...(party !== undefined ? { quoted_party: party } : {}),
       ...(customerEmail ? { customer_email: customerEmail } : {}),
     })
     .eq("id", id)

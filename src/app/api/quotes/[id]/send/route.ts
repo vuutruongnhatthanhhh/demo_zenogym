@@ -8,13 +8,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
 import type { ReactElement } from "react";
 import { getCurrentUser } from "@/lib/auth";
+import { getContractNoteTemplate } from "@/lib/data/contract-note-template";
 import { getQuoteById, markQuoteSent, saveQuotePricing } from "@/lib/data/quotes";
 import { getMissingRequiredEnv } from "@/lib/env";
 import { getTransporter, MAIL_FROM } from "@/lib/mailer";
 import { formatDate, formatVND } from "@/lib/utils";
 import { QuoteDocument, type QuoteDocumentItem } from "@/lib/pdf/quote-document";
 import { toPdfImageSource } from "@/lib/pdf/pdf-image";
-import { DEFAULT_SELLER_PARTY, type QuotePartyInfo } from "@/lib/pdf/party-info";
+import { getQuotePartyInfo, type QuotePartyInfo } from "@/lib/pdf/party-info";
 import type { QuoteLineItem } from "@/lib/types";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -45,19 +46,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!Array.isArray(items) || items.length === 0) {
     return NextResponse.json({ error: "Danh sách sản phẩm không hợp lệ" }, { status: 400 });
   }
+  if (partyOverrides?.contractNote !== undefined && typeof partyOverrides.contractNote !== "string") {
+    return NextResponse.json({ error: "Ghi chú hợp đồng không hợp lệ" }, { status: 400 });
+  }
 
   const finalEmail = customerEmailOverride || existing.customerEmail;
   if (!finalEmail) {
     return NextResponse.json({ error: "Vui lòng nhập email khách hàng để gửi báo giá" }, { status: 400 });
   }
 
-  const party: QuotePartyInfo = {
-    ...DEFAULT_SELLER_PARTY,
-    buyerName: existing.customerName,
-    buyerPhone: existing.customerPhone,
-    buyerAddress: existing.address ?? "",
-    ...partyOverrides,
-  };
+  const contractNote = partyOverrides?.contractNote ?? existing.quotedParty?.contractNote ?? await getContractNoteTemplate();
+  const party: QuotePartyInfo = { ...getQuotePartyInfo(existing), ...partyOverrides, contractNote };
 
   const saved = await saveQuotePricing(id, items, note, party, customerEmailOverride || undefined);
   if (!saved) return NextResponse.json({ error: "Không tìm thấy yêu cầu" }, { status: 404 });

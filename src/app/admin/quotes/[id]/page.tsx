@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getQuoteById, updateQuoteItems } from "@/lib/data/quotes";
 import { getAvailableProducts, getProductById } from "@/lib/data/products";
 import { getAllCategories } from "@/lib/data/categories";
+import { getContractNoteTemplate } from "@/lib/data/contract-note-template";
 import { getPricingSettings } from "@/lib/data/pricing-settings";
 import { QuoteDetailClient } from "./quote-detail-client";
 
@@ -15,11 +16,12 @@ export default async function AdminQuoteDetailPage({
   const user = await getCurrentUser();
   if (!user || user.role !== "admin") redirect("/login");
 
-  const [quote, pricingSettings, products, categories] = await Promise.all([
+  const [quote, pricingSettings, products, categories, contractNoteTemplate] = await Promise.all([
     getQuoteById(id, user.id, user.isSuperAdmin),
     getPricingSettings(),
     getAvailableProducts(),
     getAllCategories(),
+    getContractNoteTemplate(),
   ]);
   if (!quote) notFound();
 
@@ -63,6 +65,7 @@ export default async function AdminQuoteDetailPage({
       pricingSettings={pricingSettings}
       products={products}
       categories={categories}
+      contractNoteTemplate={contractNoteTemplate}
     />
   );
 }

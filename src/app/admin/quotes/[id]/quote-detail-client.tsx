@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -35,7 +35,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn, formatVND, formatDate, slugify } from "@/lib/utils";
 import { computePricesUsd, roundWholesaleVnd, usdToVnd, type PricingSettings } from "@/lib/pricing";
-import { DEFAULT_SELLER_PARTY, type QuotePartyInfo } from "@/lib/pdf/party-info";
+import { getQuotePartyInfo, type QuotePartyInfo } from "@/lib/pdf/party-info";
 import type { Category, Product, QuoteLineItem, QuoteRequest, QuoteRequestItem } from "@/lib/types";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -142,11 +142,13 @@ export function QuoteDetailClient({
   pricingSettings,
   products,
   categories,
+  contractNoteTemplate,
 }: {
   quote: QuoteRequest;
   pricingSettings: PricingSettings;
   products: Product[];
   categories: Category[];
+  contractNoteTemplate: string;
 }) {
   const [quote, setQuote] = useState(initialQuote);
   const [lines, setLines] = useState<QuoteLineItem[]>(() =>
@@ -167,17 +169,12 @@ export function QuoteDetailClient({
   const [addSeries, setAddSeries] = useState<string>(ALL_CATEGORY_TAB_ID);
   const [addSearch, setAddSearch] = useState("");
 
-  // Contract party info shown on the PDF — confirmed (and editable) by the
-  // admin right before previewing/downloading/sending, so a typo in the
-  // customer's info or a company detail change can be fixed on the spot.
-  const [party, setParty] = useState<QuotePartyInfo>(() => ({
-    ...DEFAULT_SELLER_PARTY,
-    buyerName: initialQuote.customerName,
-    buyerPhone: initialQuote.customerPhone,
-    buyerAddress: initialQuote.address ?? "",
-  }));
-  const [partyDialogOpen, setPartyDialogOpen] = useState(false);
+  const [party, setParty] = useState(() => getQuotePartyInfo(initialQuote));
+  const contractNote = party.contractNote ?? contractNoteTemplate;
+  const partyBeforeDialog = useRef(party);
   const [pendingAction, setPendingAction] = useState<"preview" | "download" | "send" | null>(null);
+  const [savingNoteTemplate, setSavingNoteTemplate] = useState(false);
+  const quoteActionBusy = savingNoteTemplate || savingDraft || previewing || downloading || sending;
   // Separate from `party` since it isn't printed on the PDF — only needed to
   // pick a send target. Quotes created without an email (e.g. an admin's
   // own quick-created quote) start blank here and must be filled in before
@@ -394,7 +391,9 @@ export function QuoteDetailClient({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? "Lưu thất bại");
-      setQuote(data.quote);
+      const savedQuote: QuoteRequest = data.quote;
+      setQuote(savedQuote);
+      setParty((prev) => ({ ...prev, contractNote: prev.contractNote ?? savedQuote.quotedParty?.contractNote }));
       toast.success("Đã lưu báo giá");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Có lỗi xảy ra");
@@ -425,7 +424,7 @@ export function QuoteDetailClient({
     const res = await fetch(`/api/quotes/${quote.id}/preview`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items: lines, note, party }),
+      body: JSON.stringify({ items: lines, note, party: { ...party, contractNote } }),
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
@@ -528,7 +527,7 @@ export function QuoteDetailClient({
       const res = await fetch(`/api/quotes/${quote.id}/send`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: lines, note, party, customerEmail: sendEmail }),
+        body: JSON.stringify({ items: lines, note, party: { ...party, contractNote }, customerEmail: sendEmail }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -536,6 +535,7 @@ export function QuoteDetailClient({
       }
       const data = await res.json();
       setQuote(data.quote);
+      setParty(getQuotePartyInfo(data.quote));
       toast.success("Đã gửi báo giá PDF cho khách hàng qua email");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Có lỗi xảy ra");
@@ -544,16 +544,38 @@ export function QuoteDetailClient({
     }
   }
 
-  // All 3 PDF actions first pop the party-info confirmation dialog — the
-  // admin gets one last look (and edit chance) at exactly what will be
-  // printed on the contract before anything is actually generated/sent.
   function openPartyConfirm(action: "preview" | "download" | "send") {
     if (lines.length === 0) {
       toast.error("Danh sách sản phẩm trống");
       return;
     }
+    partyBeforeDialog.current = party;
     setPendingAction(action);
-    setPartyDialogOpen(true);
+  }
+
+  function cancelPartyEdit() {
+    setParty(partyBeforeDialog.current);
+    setPendingAction(null);
+  }
+
+  async function handleSaveNoteTemplate() {
+    setSavingNoteTemplate(true);
+    try {
+      const res = await fetch("/api/contract-note-template", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note: contractNote }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error ?? "Lưu mẫu ghi chú thất bại");
+      }
+      toast.success("Đã lưu mẫu ghi chú cho các báo giá sau");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Lưu mẫu ghi chú thất bại");
+    } finally {
+      setSavingNoteTemplate(false);
+    }
   }
 
   async function handleConfirmParty() {
@@ -562,7 +584,6 @@ export function QuoteDetailClient({
       return;
     }
     const action = pendingAction;
-    setPartyDialogOpen(false);
     setPendingAction(null);
     if (action === "preview") await runPreview();
     else if (action === "download") await runDownload();
@@ -869,20 +890,36 @@ export function QuoteDetailClient({
             <Textarea id="quoted-note" value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
 
-          <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:justify-end">
-            <Button variant="outline" onClick={handleSaveDraft} disabled={savingDraft}>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label htmlFor="contract-note">Ghi chú hợp đồng (NOTE)</Label>
+              <Button variant="outline" size="sm" onClick={handleSaveNoteTemplate} disabled={quoteActionBusy}>
+                {savingNoteTemplate ? "Đang lưu mẫu..." : "Lưu làm mẫu mặc định"}
+              </Button>
+            </div>
+            <Textarea
+              id="contract-note"
+              rows={6}
+              value={contractNote}
+              disabled={quoteActionBusy}
+              onChange={(e) => updateParty({ contractNote: e.target.value })}
+            />
+          </div>
+
+          <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:flex-wrap sm:justify-end">
+            <Button variant="outline" onClick={handleSaveDraft} disabled={quoteActionBusy}>
               <Save className="mr-1 h-4 w-4" />
               {savingDraft ? "Đang lưu..." : "Lưu báo giá"}
             </Button>
-            <Button variant="outline" onClick={() => openPartyConfirm("preview")} disabled={previewing}>
+            <Button variant="outline" onClick={() => openPartyConfirm("preview")} disabled={quoteActionBusy}>
               <Eye className="mr-1 h-4 w-4" />
               {previewing ? "Đang tạo PDF..." : "Xem trước PDF"}
             </Button>
-            <Button variant="outline" onClick={() => openPartyConfirm("download")} disabled={downloading}>
+            <Button variant="outline" onClick={() => openPartyConfirm("download")} disabled={quoteActionBusy}>
               <Download className="mr-1 h-4 w-4" />
               {downloading ? "Đang tải..." : "Tải PDF"}
             </Button>
-            <Button onClick={() => openPartyConfirm("send")} disabled={sending}>
+            <Button onClick={() => openPartyConfirm("send")} disabled={quoteActionBusy}>
               {sending ? "Đang gửi..." : quote.status === "sent" ? "Gửi lại báo giá (PDF)" : "Gửi báo giá cho khách (PDF)"}
             </Button>
           </div>
@@ -894,18 +931,12 @@ export function QuoteDetailClient({
         </CardContent>
       </Card>
 
-      <Dialog open={partyDialogOpen} onOpenChange={(open) => !open && setPartyDialogOpen(false)}>
+      <Dialog open={pendingAction !== null} onOpenChange={(open) => !open && cancelPartyEdit()}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Xác nhận thông tin trên hợp đồng PDF</DialogTitle>
             <DialogDescription>
-              Kiểm tra và chỉnh sửa nếu cần trước khi{" "}
-              {pendingAction === "preview"
-                ? "xem trước"
-                : pendingAction === "download"
-                  ? "tải"
-                  : "gửi"}{" "}
-              PDF.
+              Kiểm tra thông tin bên bán và bên mua in trên hợp đồng.
             </DialogDescription>
           </DialogHeader>
 
@@ -995,10 +1026,10 @@ export function QuoteDetailClient({
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPartyDialogOpen(false)}>
+            <Button variant="outline" onClick={cancelPartyEdit}>
               Hủy
             </Button>
-            <Button onClick={handleConfirmParty} disabled={previewing || downloading || sending}>
+            <Button onClick={handleConfirmParty}>
               Xác nhận & tiếp tục
             </Button>
           </DialogFooter>

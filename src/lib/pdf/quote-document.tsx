@@ -2,7 +2,7 @@ import path from "node:path";
 import { Document, Page, View, Text, Image, StyleSheet, Font } from "@react-pdf/renderer";
 import type { QuoteLineItem, QuoteRequest } from "@/lib/types";
 import type { PdfImageSource } from "./pdf-image";
-import type { QuotePartyInfo } from "./party-info";
+import { DEFAULT_CONTRACT_NOTE, type QuotePartyInfo } from "./party-info";
 
 export interface QuoteDocumentItem extends Omit<QuoteLineItem, "image"> {
   image: PdfImageSource | string;
@@ -83,6 +83,7 @@ export interface QuoteDocumentProps {
 
 export function QuoteDocument({ quote, items, party }: QuoteDocumentProps) {
   const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+  const contractNote = party.contractNote ?? DEFAULT_CONTRACT_NOTE;
   const modelByProductId = new Map(quote.items.map((item) => [item.productId, item.model]));
   // getDate()/getMonth()/getFullYear() read the server's local timezone,
   // which is fine on a Vietnam-based dev machine but shifts by 7 hours on
@@ -152,32 +153,12 @@ export function QuoteDocument({ quote, items, party }: QuoteDocumentProps) {
           </View>
         </View>
 
-        <Text style={styles.noteTitle}>NOTE:</Text>
-        <Text style={styles.noteBlock}>
-          Giá trên CHƯA BAO GỒM chi phí BỐC DỠ, Lắp đặt, Vận chuyển và chưa thuế VAT 8%{"\n"}
-          Bên A hỗ trợ bốc hàng từ kho lên xe, hàng từ xe xuống tới chỗ lắp máy bên B tự cho người
-          bốc dỡ.{"\n"}
-          1. Thanh Toán: KHÔNG HOÀN CỌC VỚI BẤT KỲ TRƯỜNG HỢP NÀO{"\n"}
-          {"  "}- Thanh toán 50% giá trị hợp đồng, trước khi hàng lên tàu thanh toán 30%. Phần còn
-          lại 20% thanh toán khi nhận hàng.{"\n"}
-          2. Thời gian giao hàng:{"\n"}
-          {"  "}Hàng có sẵn: giao luôn trong vòng 1-15 ngày kể từ ngày đặt cọc.{"\n"}
-          {"  "}Hàng order: khoảng 45-60 ngày kể từ ngày ký hợp đồng.{"\n"}
-          3. Đóng gói: Mỗi máy trong 1 hộp gỗ dán hoặc hộp giấy.{"\n"}
-          4. Lắp đặt và nghiệm thu: NGAY SAU KHI LẮP XONG{"\n"}
-          5. Bảo hành tại kho: * Trường hợp máy có lỗi sẽ hướng dẫn từ xa và sẽ gửi linh kiện thay
-          thế cho khách tự thay. Thay xong gửi lại bên bán phần linh kiện bị lỗi.{"\n"}
-          {"  "}- Bảo hành 18 tháng đối với máy điện tử: Lỗi biến tần và màn hình.{"\n"}
-          {"  "}Bảo hành 12 tháng đối với máy cơ nếu có lỗi nhà sản xuất (không bao gồm phần đệm).
-          {"\n\n"}
-          {"  "}- Dây cáp: sẽ gửi dây cáp về cho khách tự thay.
-          {"\n\n"}
-          KHÔNG BẢO HÀNH TẠ TAY, TẠ ĐĨA, TẠ LIÊN ĐÒN.{"\n"}
-          6. Lưu kho: Sản phẩm phải được vận chuyển trong vòng 3 tháng, sau 3 tháng hợp đồng vô
-          hiệu hóa.{"\n"}
-          7. Đơn đặt hàng này có hiệu lực kể từ ngày ........ cho đến khi có thông báo bảng giá
-          mới.
-        </Text>
+        {contractNote.trim() ? (
+          <>
+            <Text style={styles.noteTitle} minPresenceAhead={16}>NOTE:</Text>
+            <Text style={styles.noteBlock}>{contractNote}</Text>
+          </>
+        ) : null}
       </Page>
     </Document>
   );

@@ -9,7 +9,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getCustomerQuoteById } from "@/lib/data/quotes";
 import { QuoteDocument, type QuoteDocumentItem } from "@/lib/pdf/quote-document";
 import { toPdfImageSource } from "@/lib/pdf/pdf-image";
-import { DEFAULT_SELLER_PARTY, type QuotePartyInfo } from "@/lib/pdf/party-info";
+import { getQuotePartyInfo } from "@/lib/pdf/party-info";
 
 // Lets a customer download the PDF for their own already-priced quote —
 // replaces the old email attachment now that customer accounts have no real
@@ -26,14 +26,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "Báo giá chưa sẵn sàng" }, { status: 404 });
   }
 
-  const party: QuotePartyInfo =
-    quote.quotedParty ??
-    ({
-      ...DEFAULT_SELLER_PARTY,
-      buyerName: quote.customerName,
-      buyerPhone: quote.customerPhone,
-      buyerAddress: quote.address ?? "",
-    } satisfies QuotePartyInfo);
+  const party = getQuotePartyInfo(quote);
 
   const pdfItems: QuoteDocumentItem[] = await Promise.all(
     quote.quotedItems.map(async (item) => ({
