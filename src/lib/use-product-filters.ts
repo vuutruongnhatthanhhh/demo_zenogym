@@ -6,10 +6,36 @@ import type { Product } from "@/lib/types";
 export const ALL_CATEGORY_ID = "all";
 export const ALL_SERIES_ID = "";
 
+const SYT_SERIES_GROUPS = [
+  {
+    id: "group:cardio-pilates",
+    name: "Cardio - Pilates",
+    series: new Set(["ZF", "ZFYLJ", "WG", "T", "SYT-QX", "SYT-QB", "SYT-PL", "SL"]),
+  },
+  {
+    id: "group:home-accessories",
+    name: "Home phụ kiện",
+    series: new Set(["Q", "SQ", "HC", "F"]),
+  },
+];
+
+function getSeriesFilterOption(product: Product, hasFactoryFilter: boolean) {
+  const { series, factoryName } = product;
+  if (!series) return null;
+
+  if (hasFactoryFilter && factoryName.trim().toUpperCase() === "SYT") {
+    const normalizedSeries = series.trim().toUpperCase();
+    const group = SYT_SERIES_GROUPS.find((group) => group.series.has(normalizedSeries));
+    if (group) return group;
+  }
+
+  return { id: `series:${series}`, name: series };
+}
+
 export function useProductFilters(products: Product[]) {
   const [factoryId, setFactoryId] = useState("");
   const [category, setCategory] = useState(ALL_CATEGORY_ID);
-  const [series, setSeries] = useState(ALL_SERIES_ID);
+  const [seriesFilterId, setSeries] = useState(ALL_SERIES_ID);
   const [search, setSearch] = useState("");
 
   const productsInFactory = useMemo(
@@ -33,36 +59,43 @@ export function useProductFilters(products: Product[]) {
   }, [productsInFactory]);
 
   const seriesOptions = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const { series } of productsInCategory) {
-      if (series) counts.set(series, (counts.get(series) ?? 0) + 1);
+    const options = new Map<string, { id: string; name: string; count: number }>();
+    for (const product of productsInCategory) {
+      const option = getSeriesFilterOption(product, !!factoryId);
+      if (!option) continue;
+      const existing = options.get(option.id);
+      if (existing) existing.count += 1;
+      else options.set(option.id, { id: option.id, name: option.name, count: 1 });
     }
-    return Array.from(counts, ([name, count]) => ({ id: name, name, count }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [productsInCategory]);
+    return Array.from(options.values()).sort(
+      (a, b) =>
+        Number(b.id.startsWith("group:")) - Number(a.id.startsWith("group:")) ||
+        a.name.localeCompare(b.name),
+    );
+  }, [productsInCategory, factoryId]);
 
   const normalizedSearch = search.trim().toLowerCase();
   const displayedProducts = useMemo(() => {
     const list =
-      series === ALL_SERIES_ID
+      seriesFilterId === ALL_SERIES_ID
         ? productsInCategory
-        : productsInCategory.filter((p) => p.series === series);
+        : productsInCategory.filter((p) => getSeriesFilterOption(p, !!factoryId)?.id === seriesFilterId);
     if (!normalizedSearch) return list;
     return list.filter(
       (p) =>
         p.name.toLowerCase().includes(normalizedSearch) ||
         p.model.toLowerCase().includes(normalizedSearch),
     );
-  }, [productsInCategory, series, normalizedSearch]);
+  }, [productsInCategory, factoryId, seriesFilterId, normalizedSearch]);
 
   function handleFactoryChange(nextFactoryId: string) {
     setFactoryId(nextFactoryId);
-    if (series === ALL_SERIES_ID) return;
+    if (seriesFilterId === ALL_SERIES_ID) return;
     const hasSeries = nextFactoryId !== "" && products.some(
       (p) =>
-        p.series === series &&
         p.factoryId === nextFactoryId &&
-        (category === ALL_CATEGORY_ID || p.categoryId === category),
+        (category === ALL_CATEGORY_ID || p.categoryId === category) &&
+        getSeriesFilterOption(p, true)?.id === seriesFilterId,
     );
     if (!hasSeries) setSeries(ALL_SERIES_ID);
   }
@@ -75,7 +108,7 @@ export function useProductFilters(products: Product[]) {
   return {
     factoryId,
     category,
-    series,
+    series: seriesFilterId,
     search,
     factoryProductCount: productsInFactory.length,
     categoryProductCount: productsInCategory.length,
