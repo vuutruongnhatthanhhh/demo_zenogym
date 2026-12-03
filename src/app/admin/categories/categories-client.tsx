@@ -1,5 +1,6 @@
 "use client";
 
+import { useLoadingFetch } from "@/components/loading-provider";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -9,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { Category } from "@/lib/types";
 
 export function CategoriesClient({ initialCategories }: { initialCategories: Category[] }) {
+  const loadingFetch = useLoadingFetch();
   const [categories, setCategories] = useState(initialCategories);
   const [newName, setNewName] = useState("");
   const [creating, setCreating] = useState(false);
@@ -21,7 +23,7 @@ export function CategoriesClient({ initialCategories }: { initialCategories: Cat
     if (!name) return;
     setCreating(true);
     try {
-      const res = await fetch("/api/categories", {
+      const res = await loadingFetch("/api/categories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name }),
@@ -48,7 +50,7 @@ export function CategoriesClient({ initialCategories }: { initialCategories: Cat
     if (!name) return;
     setSavingId(id);
     try {
-      const res = await fetch(`/api/categories/${id}`, {
+      const res = await loadingFetch(`/api/categories/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name }),
@@ -67,7 +69,7 @@ export function CategoriesClient({ initialCategories }: { initialCategories: Cat
 
   async function handleDelete(category: Category) {
     if (!confirm(`Xoá loại sản phẩm "${category.name}"?`)) return;
-    const res = await fetch(`/api/categories/${category.id}`, { method: "DELETE" });
+    const res = await loadingFetch(`/api/categories/${category.id}`, { method: "DELETE" });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       toast.error(data.error ?? "Xoá thất bại");

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LoadingLink as Link } from "@/components/loading-navigation";
 import { redirect } from "next/navigation";
 import { Dumbbell, FileText, Clock, CheckCircle2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LoadingLink as Link } from "@/components/loading-navigation";
 import { Dumbbell, Home } from "lucide-react";
 import { Button } from "@/components/ui/button";
 

@@ -1,7 +1,8 @@
 "use client";
 
+import { useLoadingFetch } from "@/components/loading-provider";
 import { useState } from "react";
-import Link from "next/link";
+import { LoadingLink as Link } from "@/components/loading-navigation";
 import { toast } from "sonner";
 import { Loader2, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -23,6 +24,7 @@ const STATUS_VARIANT: Record<string, "secondary" | "outline" | "success"> = {
 };
 
 export function QuotesListClient({ initialQuotes }: { initialQuotes: QuoteRequest[] }) {
+  const loadingFetch = useLoadingFetch();
   const [quotes, setQuotes] = useState(initialQuotes);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -36,7 +38,7 @@ export function QuotesListClient({ initialQuotes }: { initialQuotes: QuoteReques
     }
     setDeletingId(quote.id);
     try {
-      const res = await fetch(`/api/quotes/${quote.id}`, { method: "DELETE" });
+      const res = await loadingFetch(`/api/quotes/${quote.id}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? "Xoá thất bại");
       setQuotes((prev) => prev.filter((q) => q.id !== quote.id));

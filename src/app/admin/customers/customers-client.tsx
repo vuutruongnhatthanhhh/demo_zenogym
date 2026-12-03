@@ -1,5 +1,6 @@
 "use client";
 
+import { useLoadingFetch } from "@/components/loading-provider";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Ban, CheckCircle2, Eye, EyeOff, KeyRound, Loader2 } from "lucide-react";
@@ -13,6 +14,7 @@ import { formatDate } from "@/lib/utils";
 import type { CustomerAccount } from "@/lib/data/customer-accounts";
 
 export function CustomersClient({ initialCustomers }: { initialCustomers: CustomerAccount[] }) {
+  const loadingFetch = useLoadingFetch();
   const [customers, setCustomers] = useState(initialCustomers);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [resetTarget, setResetTarget] = useState<CustomerAccount | null>(null);
@@ -34,7 +36,7 @@ export function CustomersClient({ initialCustomers }: { initialCustomers: Custom
     }
     setTogglingId(customer.id);
     try {
-      const res = await fetch(`/api/admin/customers/${customer.id}/${action}`, { method: "POST" });
+      const res = await loadingFetch(`/api/admin/customers/${customer.id}/${action}`, { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? "Có lỗi xảy ra");
       setCustomers((prev) =>
@@ -62,7 +64,7 @@ export function CustomersClient({ initialCustomers }: { initialCustomers: Custom
     }
     setResetting(true);
     try {
-      const res = await fetch(`/api/admin/customers/${resetTarget.id}/reset-password`, {
+      const res = await loadingFetch(`/api/admin/customers/${resetTarget.id}/reset-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password: resetPassword }),

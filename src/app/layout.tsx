@@ -30,7 +30,7 @@ export default function RootLayout({
   return (
     <html lang="vi">
       <body className="min-h-screen bg-background font-sans antialiased">
-        <Providers>{children}</Providers>
+        <Providers loadingEnabled={process.env.LOADING === "true"}>{children}</Providers>
         <SiteFooter />
       </body>
     </html>

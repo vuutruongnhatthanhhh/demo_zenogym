@@ -1,5 +1,6 @@
 "use client";
 
+import { useLoadingFetch } from "@/components/loading-provider";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
@@ -13,6 +14,7 @@ import { computePricesUsd, roundWholesaleVnd, usdToVnd, type PricingSettings } f
 const SAMPLE_FACTORY_PRICE_USD = 100;
 
 export function PricingSettingsClient({ initialSettings }: { initialSettings: PricingSettings }) {
+  const loadingFetch = useLoadingFetch();
   const [costMarkupPercent, setCostMarkupPercent] = useState(String(initialSettings.costMarkupPercent));
   const [retailMarkupPercent, setRetailMarkupPercent] = useState(
     String(initialSettings.retailMarkupPercent)
@@ -39,7 +41,7 @@ export function PricingSettingsClient({ initialSettings }: { initialSettings: Pr
   async function handleSave() {
     setSaving(true);
     try {
-      const res = await fetch("/api/pricing-settings", {
+      const res = await loadingFetch("/api/pricing-settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

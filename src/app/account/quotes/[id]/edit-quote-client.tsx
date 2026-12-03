@@ -1,9 +1,9 @@
 "use client";
 
+import { useLoadingFetch } from "@/components/loading-provider";
 import { memo, useCallback, useMemo, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { LoadingLink as Link, useLoadingRouter } from "@/components/loading-navigation";
 import { toast } from "sonner";
 import { ArrowLeft, Loader2, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,7 +33,8 @@ export function EditQuoteClient({
   initialItems: Record<string, number>;
   initialNote?: string;
 }) {
-  const router = useRouter();
+  const loadingFetch = useLoadingFetch();
+  const router = useLoadingRouter();
   const [cart, setCart] = useState<Record<string, number>>(initialItems);
   const [note, setNote] = useState(initialNote ?? "");
   const [submitting, setSubmitting] = useState(false);
@@ -109,7 +110,7 @@ export function EditQuoteClient({
 
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/quotes/${quote.id}/resubmit`, {
+      const res = await loadingFetch(`/api/quotes/${quote.id}/resubmit`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ items, note: note || undefined }),

@@ -21,6 +21,7 @@ export default async function CatalogPage() {
       products={products}
       categories={categories}
       showFactoryFilter
+      waitForResults
       pricingSettings={pricingSettings}
       customerName={user?.name ?? ""}
       customerEmail={user?.contactEmail ?? ""}

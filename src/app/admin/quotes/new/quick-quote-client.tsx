@@ -1,9 +1,9 @@
 "use client";
 
+import { useLoadingFetch } from "@/components/loading-provider";
 import { memo, useCallback, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { LoadingLink as Link, useLoadingRouter } from "@/components/loading-navigation";
 import { toast } from "sonner";
 import { ArrowLeft, Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProductFactoryFilter } from "@/components/product-factory-filter";
 import { ProductFilterTab, ProductFilterTabs } from "@/components/product-filter-tab";
+import { ProductListLoadingRow } from "@/components/product-list-loading-row";
 import { cn } from "@/lib/utils";
 import type { Category, Product } from "@/lib/types";
 import { ALL_CATEGORY_ID, useProductFilters } from "@/lib/use-product-filters";
@@ -24,7 +25,8 @@ export function QuickQuoteClient({
   products: Product[];
   categories: Category[];
 }) {
-  const router = useRouter();
+  const loadingFetch = useLoadingFetch();
+  const router = useLoadingRouter();
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [address, setAddress] = useState("");
@@ -37,12 +39,13 @@ export function QuickQuoteClient({
     categoryProductCount,
     categoryCounts,
     seriesOptions,
+    productsLoading,
     displayedProducts,
     handleFactoryChange,
     handleCategoryChange,
     setSeries,
     setSearch,
-  } = useProductFilters(products);
+  } = useProductFilters(products, { waitForResults: true });
   const [cart, setCart] = useState<Record<string, number>>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -97,7 +100,7 @@ export function QuickQuoteClient({
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/admin/quotes/quick", {
+      const res = await loadingFetch("/api/admin/quotes/quick", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -213,7 +216,9 @@ export function QuickQuoteClient({
                   </tr>
                 </thead>
                 <tbody>
-                  {displayedProducts.length === 0 ? (
+                  {productsLoading ? (
+                    <ProductListLoadingRow colSpan={7} />
+                  ) : displayedProducts.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="px-3 py-10 text-center text-muted-foreground">
                         Không tìm thấy sản phẩm phù hợp.

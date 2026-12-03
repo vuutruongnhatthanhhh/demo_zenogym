@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { LoadingLink as Link, useLoadingRouter } from "@/components/loading-navigation";
+import { useLoading } from "@/components/loading-provider";
 import { toast } from "sonner";
 import { ArrowLeft, Eye, EyeOff, FileText, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,8 @@ import { createClient } from "@/lib/supabase/client";
 import type { CurrentUser } from "@/lib/auth";
 
 export function AccountClient({ user }: { user: CurrentUser }) {
-  const router = useRouter();
+  const router = useLoadingRouter();
+  const { withLoading } = useLoading();
   const backHref = user.role === "admin" ? "/admin" : "/catalog";
 
   const [fullName, setFullName] = useState(user.fullName);
@@ -36,14 +37,14 @@ export function AccountClient({ user }: { user: CurrentUser }) {
 
     setSavingProfile(true);
     const supabase = createClient();
-    const { error } = await supabase.auth.updateUser({
+    const { error } = await withLoading(() => supabase.auth.updateUser({
       data: {
         full_name: fullName.trim(),
         phone: phone.trim(),
         address: address.trim(),
         contact_email: contactEmail.trim(),
       },
-    });
+    }));
     setSavingProfile(false);
 
     if (error) {
@@ -67,7 +68,7 @@ export function AccountClient({ user }: { user: CurrentUser }) {
 
     setSavingPassword(true);
     const supabase = createClient();
-    const { error } = await supabase.auth.updateUser({ password });
+    const { error } = await withLoading(() => supabase.auth.updateUser({ password }));
     setSavingPassword(false);
 
     if (error) {

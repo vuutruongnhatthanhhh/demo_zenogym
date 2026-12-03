@@ -1,5 +1,6 @@
 "use client";
 
+import { useLoadingFetch } from "@/components/loading-provider";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -9,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { Factory } from "@/lib/types";
 
 export function FactoriesClient({ initialFactories }: { initialFactories: Factory[] }) {
+  const loadingFetch = useLoadingFetch();
   const [factories, setFactories] = useState(initialFactories);
   const [newName, setNewName] = useState("");
   const [newCountry, setNewCountry] = useState("");
@@ -23,7 +25,7 @@ export function FactoriesClient({ initialFactories }: { initialFactories: Factor
     if (!name) return;
     setCreating(true);
     try {
-      const res = await fetch("/api/factories", {
+      const res = await loadingFetch("/api/factories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, country: newCountry.trim() }),
@@ -52,7 +54,7 @@ export function FactoriesClient({ initialFactories }: { initialFactories: Factor
     if (!name) return;
     setSavingId(id);
     try {
-      const res = await fetch(`/api/factories/${id}`, {
+      const res = await loadingFetch(`/api/factories/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, country: editingCountry.trim() }),
@@ -71,7 +73,7 @@ export function FactoriesClient({ initialFactories }: { initialFactories: Factor
 
   async function handleDelete(factory: Factory) {
     if (!confirm(`Xoá nhà máy "${factory.name}"?`)) return;
-    const res = await fetch(`/api/factories/${factory.id}`, { method: "DELETE" });
+    const res = await loadingFetch(`/api/factories/${factory.id}`, { method: "DELETE" });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       toast.error(data.error ?? "Xoá thất bại");

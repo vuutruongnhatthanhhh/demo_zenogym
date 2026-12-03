@@ -1,8 +1,9 @@
 "use client";
 
+import { useLoading, useLoadingFetch } from "@/components/loading-provider";
 import { useState } from "react";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { LoadingLink as Link, useLoadingRouter } from "@/components/loading-navigation";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,9 @@ import { isSafeRedirectPath } from "@/lib/utils";
 import { usernameToAuthEmail } from "@/lib/customer-auth";
 
 export function RegisterForm() {
-  const router = useRouter();
+  const loadingFetch = useLoadingFetch();
+  const router = useLoadingRouter();
+  const { withLoading, withRedirectLoading } = useLoading();
   const searchParams = useSearchParams();
   const rawRedirect = searchParams.get("redirect");
   const redirectTo = isSafeRedirectPath(rawRedirect) ? rawRedirect : null;
@@ -40,7 +43,7 @@ export function RegisterForm() {
     }
 
     setLoading(true);
-    const res = await fetch("/api/auth/register", {
+    const res = await loadingFetch("/api/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -62,10 +65,10 @@ export function RegisterForm() {
     // No email confirmation needed — sign the customer in right away with
     // the same credentials they just registered with.
     const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({
+    const { error } = await withLoading(() => supabase.auth.signInWithPassword({
       email: usernameToAuthEmail(username),
       password,
-    });
+    }));
     setLoading(false);
     if (error) {
       toast.error("Đăng ký thành công, vui lòng đăng nhập");
@@ -84,10 +87,10 @@ export function RegisterForm() {
     const callbackUrl = new URL("/auth/callback", window.location.origin);
     if (redirectTo) callbackUrl.searchParams.set("redirect", redirectTo);
 
-    const { error } = await supabase.auth.signInWithOAuth({
+    const { error } = await withRedirectLoading(() => supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: callbackUrl.toString() },
-    });
+    }));
     if (error) {
       setGoogleLoading(false);
       toast.error("Đăng ký với Google thất bại");

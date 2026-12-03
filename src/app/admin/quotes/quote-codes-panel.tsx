@@ -2,14 +2,16 @@
 
 import { toast } from "sonner";
 import { Copy } from "lucide-react";
+import { useLoading } from "@/components/loading-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export function QuoteCodesPanel({ code, siteUrl }: { code: string; siteUrl: string }) {
+  const { withLoading } = useLoading();
   const link = `${siteUrl}/bao-gia/${code}`;
 
   async function copyLink() {
-    await navigator.clipboard.writeText(link);
+    await withLoading(() => navigator.clipboard.writeText(link));
     toast.success("Đã sao chép link");
   }
 

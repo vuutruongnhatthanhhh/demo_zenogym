@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LOADING_DURATION, useLoading } from "@/components/loading-provider";
 import type { Product } from "@/lib/types";
 
 export const ALL_CATEGORY_ID = "all";
@@ -32,11 +33,31 @@ function getSeriesFilterOption(product: Product, hasFactoryFilter: boolean) {
   return { id: `series:${series}`, name: series };
 }
 
-export function useProductFilters(products: Product[]) {
+export function useProductFilters(
+  products: Product[],
+  { waitForResults = false }: { waitForResults?: boolean } = {},
+) {
+  const { enabled, showLoading } = useLoading();
+  const shouldWait = enabled && waitForResults;
+  const [productsLoading, setProductsLoading] = useState(shouldWait);
+  const resultsTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [factoryId, setFactoryId] = useState("");
   const [category, setCategory] = useState(ALL_CATEGORY_ID);
   const [seriesFilterId, setSeries] = useState(ALL_SERIES_ID);
   const [search, setSearch] = useState("");
+
+  const startResultsLoading = useCallback(() => {
+    if (!shouldWait) return;
+
+    setProductsLoading(true);
+    clearTimeout(resultsTimer.current);
+    resultsTimer.current = setTimeout(() => setProductsLoading(false), LOADING_DURATION);
+  }, [shouldWait]);
+
+  useEffect(() => {
+    startResultsLoading();
+    return () => clearTimeout(resultsTimer.current);
+  }, [startResultsLoading]);
 
   const productsInFactory = useMemo(
     () => (factoryId ? products.filter((p) => p.factoryId === factoryId) : products),
@@ -88,7 +109,13 @@ export function useProductFilters(products: Product[]) {
     );
   }, [productsInCategory, factoryId, seriesFilterId, normalizedSearch]);
 
+  function startFilterLoading() {
+    showLoading();
+    startResultsLoading();
+  }
+
   function handleFactoryChange(nextFactoryId: string) {
+    if (nextFactoryId !== factoryId) startFilterLoading();
     setFactoryId(nextFactoryId);
     if (seriesFilterId === ALL_SERIES_ID) return;
     const hasSeries = nextFactoryId !== "" && products.some(
@@ -101,8 +128,19 @@ export function useProductFilters(products: Product[]) {
   }
 
   function handleCategoryChange(nextCategory: string) {
+    if (nextCategory !== category || seriesFilterId !== ALL_SERIES_ID) startFilterLoading();
     setCategory(nextCategory);
     setSeries(ALL_SERIES_ID);
+  }
+
+  function handleSeriesChange(nextSeries: string) {
+    if (nextSeries !== seriesFilterId) startFilterLoading();
+    setSeries(nextSeries);
+  }
+
+  function handleSearchChange(nextSearch: string) {
+    if (nextSearch.trim().toLowerCase() !== normalizedSearch) startFilterLoading();
+    setSearch(nextSearch);
   }
 
   return {
@@ -114,10 +152,11 @@ export function useProductFilters(products: Product[]) {
     categoryProductCount: productsInCategory.length,
     categoryCounts,
     seriesOptions,
+    productsLoading: shouldWait && productsLoading,
     displayedProducts,
     handleFactoryChange,
     handleCategoryChange,
-    setSeries,
-    setSearch,
+    setSeries: handleSeriesChange,
+    setSearch: handleSearchChange,
   };
 }

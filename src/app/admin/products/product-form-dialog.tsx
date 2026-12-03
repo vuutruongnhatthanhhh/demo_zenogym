@@ -1,5 +1,6 @@
 "use client";
 
+import { useLoadingFetch } from "@/components/loading-provider";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -30,6 +31,7 @@ export function ProductFormDialog({
   factories: Factory[];
   onSaved: (product: Product) => void;
 }) {
+  const loadingFetch = useLoadingFetch();
   const isEdit = !!product;
   const [model, setModel] = useState("");
   const [name, setName] = useState("");
@@ -92,7 +94,7 @@ export function ProductFormDialog({
       form.set("available", String(available));
       if (imageFile) form.set("image", imageFile);
 
-      const res = await fetch(isEdit ? `/api/products/${product!.id}` : "/api/products", {
+      const res = await loadingFetch(isEdit ? `/api/products/${product!.id}` : "/api/products", {
         method: isEdit ? "PUT" : "POST",
         body: form,
       });

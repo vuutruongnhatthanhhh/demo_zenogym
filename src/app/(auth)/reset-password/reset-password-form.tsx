@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { LoadingLink as Link, useLoadingRouter } from "@/components/loading-navigation";
+import { useLoading } from "@/components/loading-provider";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,8 @@ import { createClient } from "@/lib/supabase/client";
 type Status = "verifying" | "ready" | "invalid" | "success";
 
 export function ResetPasswordForm() {
-  const router = useRouter();
+  const router = useLoadingRouter();
+  const { withLoading } = useLoading();
   const searchParams = useSearchParams();
   const [status, setStatus] = useState<Status>("verifying");
   const [password, setPassword] = useState("");
@@ -41,7 +43,7 @@ export function ResetPasswordForm() {
       setStatus(session ? "ready" : "invalid");
     }
 
-    verify();
+    withLoading(verify);
     // Only needs to run once on mount with the URL's initial query params.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -59,7 +61,7 @@ export function ResetPasswordForm() {
 
     setSubmitting(true);
     const supabase = createClient();
-    const { error } = await supabase.auth.updateUser({ password });
+    const { error } = await withLoading(() => supabase.auth.updateUser({ password }));
     setSubmitting(false);
 
     if (error) {
@@ -67,7 +69,7 @@ export function ResetPasswordForm() {
       return;
     }
 
-    await supabase.auth.signOut();
+    await withLoading(() => supabase.auth.signOut());
     setStatus("success");
     setTimeout(() => router.push("/login"), 1800);
   }

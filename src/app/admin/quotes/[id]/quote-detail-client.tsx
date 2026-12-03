@@ -1,8 +1,9 @@
 "use client";
 
+import { useLoading, useLoadingFetch } from "@/components/loading-provider";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import { LoadingLink as Link } from "@/components/loading-navigation";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -150,6 +151,8 @@ export function QuoteDetailClient({
   categories: Category[];
   contractNoteTemplate: string;
 }) {
+  const loadingFetch = useLoadingFetch();
+  const { withLoading } = useLoading();
   const [quote, setQuote] = useState(initialQuote);
   const [lines, setLines] = useState<QuoteLineItem[]>(() =>
     buildInitialLines(initialQuote, pricingSettings)
@@ -384,7 +387,7 @@ export function QuoteDetailClient({
     }
     setSavingDraft(true);
     try {
-      const res = await fetch(`/api/quotes/${quote.id}/save`, {
+      const res = await loadingFetch(`/api/quotes/${quote.id}/save`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ items: lines, note }),
@@ -420,17 +423,19 @@ export function QuoteDetailClient({
     );
   }
 
-  async function fetchPreviewPdfBlob() {
-    const res = await fetch(`/api/quotes/${quote.id}/preview`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items: lines, note, party: { ...party, contractNote } }),
+  function fetchPreviewPdfBlob() {
+    return withLoading(async () => {
+      const res = await fetch(`/api/quotes/${quote.id}/preview`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: lines, note, party: { ...party, contractNote } }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error ?? "Tạo PDF thất bại");
+      }
+      return res.blob();
     });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      throw new Error(data.error ?? "Tạo PDF thất bại");
-    }
-    return res.blob();
   }
 
   async function runPreview() {
@@ -495,16 +500,18 @@ export function QuoteDetailClient({
 
     setDownloadingFactoryPdf(true);
     try {
-      const res = await fetch(`/api/quotes/${quote.id}/factory-pdf`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: requestItems }),
+      const blob = await withLoading(async () => {
+        const res = await fetch(`/api/quotes/${quote.id}/factory-pdf`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items: requestItems }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error ?? "Tạo PDF thất bại");
+        }
+        return res.blob();
       });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error ?? "Tạo PDF thất bại");
-      }
-      const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -524,7 +531,7 @@ export function QuoteDetailClient({
   async function runSend() {
     setSending(true);
     try {
-      const res = await fetch(`/api/quotes/${quote.id}/send`, {
+      const res = await loadingFetch(`/api/quotes/${quote.id}/send`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ items: lines, note, party: { ...party, contractNote }, customerEmail: sendEmail }),
@@ -561,7 +568,7 @@ export function QuoteDetailClient({
   async function handleSaveNoteTemplate() {
     setSavingNoteTemplate(true);
     try {
-      const res = await fetch("/api/contract-note-template", {
+      const res = await loadingFetch("/api/contract-note-template", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ note: contractNote }),

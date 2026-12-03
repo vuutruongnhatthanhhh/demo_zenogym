@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LoadingAnchor, LoadingLink as Link } from "@/components/loading-navigation";
 import { redirect } from "next/navigation";
 import { ArrowLeft, Download, Pencil } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -70,9 +70,9 @@ export default async function CustomerQuotesPage() {
                   <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
                     {q.status === "sent" ? (
                       <Button size="sm" variant="outline" className="w-full sm:w-auto" asChild>
-                        <a href={`/api/quotes/${q.id}/customer-pdf`} target="_blank" rel="noreferrer">
+                        <LoadingAnchor href={`/api/quotes/${q.id}/customer-pdf`} target="_blank" rel="noreferrer">
                           <Download className="mr-1 h-3.5 w-3.5" /> Xem báo giá (PDF)
-                        </a>
+                        </LoadingAnchor>
                       </Button>
                     ) : null}
                     <Button size="sm" variant="outline" className="w-full sm:w-auto" asChild>

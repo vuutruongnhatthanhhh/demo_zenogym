@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { LoadingLink as Link, useLoadingRouter } from "@/components/loading-navigation";
+import { useLoading } from "@/components/loading-provider";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,8 @@ import { isSafeRedirectPath } from "@/lib/utils";
 import { usernameToAuthEmail } from "@/lib/customer-auth";
 
 export function LoginForm() {
-  const router = useRouter();
+  const router = useLoadingRouter();
+  const { withLoading, withRedirectLoading } = useLoading();
   const searchParams = useSearchParams();
   const rawRedirect = searchParams.get("redirect");
   const redirectTo = isSafeRedirectPath(rawRedirect) ? rawRedirect : null;
@@ -36,10 +38,10 @@ export function LoginForm() {
     const email = trimmed.includes("@")
       ? trimmed
       : usernameToAuthEmail(trimmed);
-    const { data, error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await withLoading(() => supabase.auth.signInWithPassword({
       email,
       password,
-    });
+    }));
 
     if (error) {
       setLoading(false);
@@ -75,10 +77,10 @@ export function LoginForm() {
     const callbackUrl = new URL("/auth/callback", window.location.origin);
     if (redirectTo) callbackUrl.searchParams.set("redirect", redirectTo);
 
-    const { error } = await supabase.auth.signInWithOAuth({
+    const { error } = await withRedirectLoading(() => supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: callbackUrl.toString() },
-    });
+    }));
     if (error) {
       setGoogleLoading(false);
       toast.error("Đăng nhập Google thất bại");

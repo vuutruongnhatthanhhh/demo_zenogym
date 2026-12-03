@@ -1,5 +1,6 @@
 "use client";
 
+import { useLoadingFetch } from "@/components/loading-provider";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Ban, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, Plus } from "lucide-react";
@@ -19,6 +20,7 @@ export function AccountsClient({
   initialAccounts: AdminAccount[];
   currentUserId: string;
 }) {
+  const loadingFetch = useLoadingFetch();
   const [accounts, setAccounts] = useState(initialAccounts);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -42,7 +44,7 @@ export function AccountsClient({
     }
     setCreating(true);
     try {
-      const res = await fetch("/api/admin/accounts", {
+      const res = await loadingFetch("/api/admin/accounts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fullName, email, password }),
@@ -74,7 +76,7 @@ export function AccountsClient({
     }
     setTogglingId(account.id);
     try {
-      const res = await fetch(`/api/admin/accounts/${account.id}/${action}`, { method: "POST" });
+      const res = await loadingFetch(`/api/admin/accounts/${account.id}/${action}`, { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? "Có lỗi xảy ra");
       setAccounts((prev) =>
@@ -102,7 +104,7 @@ export function AccountsClient({
     }
     setResetting(true);
     try {
-      const res = await fetch(`/api/admin/accounts/${resetTarget.id}/reset-password`, {
+      const res = await loadingFetch(`/api/admin/accounts/${resetTarget.id}/reset-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password: resetPassword }),

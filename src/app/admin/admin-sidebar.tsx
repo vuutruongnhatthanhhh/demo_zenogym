@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { LoadingLink as Link, useLoadingRouter } from "@/components/loading-navigation";
+import { useLoading } from "@/components/loading-provider";
 import {
   LayoutDashboard,
   Dumbbell,
@@ -39,7 +40,8 @@ export function AdminSidebar({
   isSuperAdmin: boolean;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
+  const router = useLoadingRouter();
+  const { withLoading } = useLoading();
   const [mobileOpen, setMobileOpen] = useState(false);
   const visibleLinks = isSuperAdmin
     ? [
@@ -66,7 +68,7 @@ export function AdminSidebar({
 
   async function handleSignOut() {
     const supabase = createClient();
-    await supabase.auth.signOut();
+    await withLoading(() => supabase.auth.signOut());
     router.push("/login");
     router.refresh();
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLoading, useLoadingFetch } from "@/components/loading-provider";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { toast } from "sonner";
@@ -51,6 +52,8 @@ export function ProductsClient({
   initialPricingSettings: PricingSettings;
   seriesList: string[];
 }) {
+  const loadingFetch = useLoadingFetch();
+  const { withLoading } = useLoading();
   const [products, setProducts] = useState(initialResult.products);
   const [total, setTotal] = useState(initialResult.total);
   const [totalPages, setTotalPages] = useState(initialResult.totalPages);
@@ -77,7 +80,12 @@ export function ProductsClient({
   // keystroke.
   useEffect(() => {
     const handle = setTimeout(() => {
-      setCommitted({ search, categoryId, factoryId, series, minPrice, maxPrice });
+      setCommitted((previous) => (
+        previous.search === search && previous.categoryId === categoryId && previous.factoryId === factoryId &&
+        previous.series === series && previous.minPrice === minPrice && previous.maxPrice === maxPrice
+          ? previous
+          : { search, categoryId, factoryId, series, minPrice, maxPrice }
+      ));
       setPage(1);
     }, 400);
     return () => clearTimeout(handle);
@@ -98,9 +106,12 @@ export function ProductsClient({
         if (filters.minPrice) params.set("minPrice", filters.minPrice);
         if (filters.maxPrice) params.set("maxPrice", filters.maxPrice);
 
-        const res = await fetch(`/api/products?${params.toString()}`);
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? "Không tải được danh sách sản phẩm");
+        const data = await withLoading(async () => {
+          const res = await fetch(`/api/products?${params.toString()}`);
+          const result = await res.json();
+          if (!res.ok) throw new Error(result.error ?? "Không tải được danh sách sản phẩm");
+          return result;
+        });
 
         setProducts(data.products);
         setTotal(data.total);
@@ -112,17 +123,15 @@ export function ProductsClient({
         setLoading(false);
       }
     },
-    [pageSize]
+    [pageSize, withLoading]
   );
 
   // Skip the very first effect run: initialResult was already rendered by
   // the server for the default (unfiltered, page 1) view.
-  const isFirstRun = useRef(true);
+  const lastQuery = useRef({ page: initialResult.page, filters: EMPTY_FILTERS });
   useEffect(() => {
-    if (isFirstRun.current) {
-      isFirstRun.current = false;
-      return;
-    }
+    if (lastQuery.current.page === page && lastQuery.current.filters === committed) return;
+    lastQuery.current = { page, filters: committed };
     fetchProducts(page, committed);
   }, [committed, page, fetchProducts]);
 
@@ -169,7 +178,7 @@ export function ProductsClient({
 
   async function handleDelete(product: Product) {
     if (!confirm(`Xóa sản phẩm "${product.model || product.name}"?`)) return;
-    const res = await fetch(`/api/products/${product.id}`, { method: "DELETE" });
+    const res = await loadingFetch(`/api/products/${product.id}`, { method: "DELETE" });
     if (!res.ok) {
       toast.error("Xóa sản phẩm thất bại");
       return;

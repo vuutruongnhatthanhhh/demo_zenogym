@@ -2,7 +2,9 @@
 
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { LoadingAnchor, useLoadingRouter } from "@/components/loading-navigation";
+import { useLoading } from "@/components/loading-provider";
 import {
   ShoppingCart,
   LogOut,
@@ -19,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ProductFactoryFilter } from "@/components/product-factory-filter";
 import { ProductFilterTab, ProductFilterTabs } from "@/components/product-filter-tab";
+import { ProductListLoadingRow } from "@/components/product-list-loading-row";
 import {
   Dialog,
   DialogContent,
@@ -63,6 +66,7 @@ export function CatalogClient({
   products,
   categories,
   showFactoryFilter = false,
+  waitForResults = false,
   pricingSettings,
   customerName,
   customerEmail,
@@ -76,6 +80,7 @@ export function CatalogClient({
   products: Product[];
   categories: Category[];
   showFactoryFilter?: boolean;
+  waitForResults?: boolean;
   pricingSettings: PricingSettings;
   customerName: string;
   customerEmail: string;
@@ -86,7 +91,8 @@ export function CatalogClient({
   isLoggedIn: boolean;
   linkCode?: string;
 }) {
-  const router = useRouter();
+  const router = useLoadingRouter();
+  const { withLoading } = useLoading();
   const pathname = usePathname();
   const {
     factoryId,
@@ -97,12 +103,13 @@ export function CatalogClient({
     categoryProductCount,
     categoryCounts,
     seriesOptions,
+    productsLoading,
     displayedProducts,
     handleFactoryChange,
     handleCategoryChange,
     setSeries,
     setSearch,
-  } = useProductFilters(products);
+  } = useProductFilters(products, { waitForResults });
   // Nothing is pre-selected — the customer picks what they actually want.
   const [cart, setCart] = useState<Record<string, number>>({});
   const [cartOpen, setCartOpen] = useState(false);
@@ -147,7 +154,7 @@ export function CatalogClient({
 
   async function handleSignOut() {
     const supabase = createClient();
-    await supabase.auth.signOut();
+    await withLoading(() => supabase.auth.signOut());
     router.push("/login");
     router.refresh();
   }
@@ -188,12 +195,10 @@ export function CatalogClient({
     setPreviewImage({ src, alt });
   }, []);
 
-  const selectedInViewCount = displayedProducts.filter(
-    (p) => cart[p.id] !== undefined,
-  ).length;
   const allVisibleSelected =
+    !productsLoading &&
     displayedProducts.length > 0 &&
-    selectedInViewCount === displayedProducts.length;
+    displayedProducts.every((product) => cart[product.id] !== undefined);
 
   function toggleSelectAllVisible() {
     setCart((prev) => {
@@ -239,20 +244,20 @@ export function CatalogClient({
     <div className="min-h-screen bg-slate-50 pb-24">
       <header className="sticky top-0 z-30 border-b bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
-          <a href="/catalog" className="block">
+          <LoadingAnchor href="/catalog" className="block">
             <h1 className="text-lg font-bold text-primary sm:text-xl">
               ZenoGym
             </h1>
             <p className="text-xs text-muted-foreground">
               Catalog thiết bị tập gym
             </p>
-          </a>
+          </LoadingAnchor>
           <div className="flex items-center gap-2">
             {isAdmin ? (
               <Button variant="outline" size="sm" asChild>
-                <a href="/admin">
+                <LoadingAnchor href="/admin">
                   <LayoutDashboard className="mr-1 h-4 w-4" /> Trang quản trị
-                </a>
+                </LoadingAnchor>
               </Button>
             ) : null}
             <Button
@@ -279,16 +284,16 @@ export function CatalogClient({
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem asChild>
-                      <a href="/account">
+                      <LoadingAnchor href="/account">
                         <UserCircle className="h-4 w-4" /> Thông tin tài khoản
-                      </a>
+                      </LoadingAnchor>
                     </DropdownMenuItem>
                     {!isAdmin ? (
                       <DropdownMenuItem asChild>
-                        <a href="/account/quotes">
+                        <LoadingAnchor href="/account/quotes">
                           <FileText className="h-4 w-4" /> Yêu cầu báo giá của
                           tôi
-                        </a>
+                        </LoadingAnchor>
                       </DropdownMenuItem>
                     ) : null}
                   </DropdownMenuContent>
@@ -402,7 +407,7 @@ export function CatalogClient({
                       <input
                         type="checkbox"
                         checked={allVisibleSelected}
-                        disabled={displayedProducts.length === 0}
+                        disabled={productsLoading || displayedProducts.length === 0}
                         onChange={toggleSelectAllVisible}
                         className="h-4 w-4 rounded border-input accent-primary"
                       />
@@ -421,7 +426,9 @@ export function CatalogClient({
                   </tr>
                 </thead>
                 <tbody>
-                  {displayedProducts.length === 0 ? (
+                  {productsLoading ? (
+                    <ProductListLoadingRow colSpan={8} />
+                  ) : displayedProducts.length === 0 ? (
                     <tr>
                       <td
                         colSpan={8}

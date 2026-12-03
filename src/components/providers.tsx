@@ -1,11 +1,12 @@
 "use client";
 
 import { Toaster } from "sonner";
+import { LoadingProvider } from "@/components/loading-provider";
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({ children, loadingEnabled }: { children: React.ReactNode; loadingEnabled: boolean }) {
   return (
     <>
-      {children}
+      <LoadingProvider enabled={loadingEnabled}>{children}</LoadingProvider>
       <Toaster richColors position="top-right" />
     </>
   );

@@ -1,8 +1,9 @@
 "use client";
 
+import { useLoading, useLoadingFetch } from "@/components/loading-provider";
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useLoadingRouter } from "@/components/loading-navigation";
 import { AlertTriangle, Eye, Plus, PackageCheck, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -44,7 +45,9 @@ export function QuoteCartDialog({
   isLoggedIn: boolean;
   onUpdateQuantity: (productId: string, quantity: number) => void;
 }) {
-  const router = useRouter();
+  const loadingFetch = useLoadingFetch();
+  const router = useLoadingRouter();
+  const { withLoading } = useLoading();
   const [name, setName] = useState(defaultName);
   const [email, setEmail] = useState(defaultEmail);
   const [phone, setPhone] = useState(defaultPhone);
@@ -109,7 +112,7 @@ export function QuoteCartDialog({
         price: l.product.priceUsd,
       }));
 
-      const res = await fetch("/api/quotes", {
+      const res = await loadingFetch("/api/quotes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -133,8 +136,7 @@ export function QuoteCartDialog({
       // the customer just typed, so next time it's pre-filled correctly.
       if (isLoggedIn) {
         const supabase = createClient();
-        await supabase.auth
-          .updateUser({
+        await withLoading(() => supabase.auth.updateUser({
             data: {
               full_name: name.trim(),
               phone: phone.trim(),
@@ -142,8 +144,7 @@ export function QuoteCartDialog({
               address: address.trim(),
               contact_email: email.trim(),
             },
-          })
-          .catch(() => {});
+        })).catch(() => {});
       }
 
       toast.success("Đã gửi yêu cầu báo giá! ZenoGym sẽ liên hệ với bạn sớm nhất.");
