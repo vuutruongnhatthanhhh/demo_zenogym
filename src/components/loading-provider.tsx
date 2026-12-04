@@ -3,7 +3,7 @@
 import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Loader2 } from "lucide-react";
 
-export const LOADING_DURATION = 5_000;
+export const LOADING_DURATION = 7_000;
 
 const LoadingContext = createContext({
   enabled: false,

@@ -153,6 +153,7 @@ export function useProductFilters(
     categoryCounts,
     seriesOptions,
     productsLoading: shouldWait && productsLoading,
+    startResultsLoading,
     displayedProducts,
     handleFactoryChange,
     handleCategoryChange,

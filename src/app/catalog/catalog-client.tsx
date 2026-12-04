@@ -104,6 +104,7 @@ export function CatalogClient({
     categoryCounts,
     seriesOptions,
     productsLoading,
+    startResultsLoading,
     displayedProducts,
     handleFactoryChange,
     handleCategoryChange,
@@ -170,9 +171,7 @@ export function CatalogClient({
 
   const totalItems = cartLines.reduce((sum, l) => sum + l.quantity, 0);
 
-  // Stable identities (empty deps — both only use the functional setCart
-  // form) so memoized ProductRows below can skip re-rendering when some
-  // other row's checkbox/quantity changes.
+  // Stable callbacks let memoized rows skip updates to other products.
   const updateQuantity = useCallback((productId: string, quantity: number) => {
     setCart((prev) => {
       if (quantity <= 0) {
@@ -187,8 +186,9 @@ export function CatalogClient({
   const toggleSelected = useCallback(
     (productId: string, checked: boolean) => {
       updateQuantity(productId, checked ? 1 : 0);
+      startResultsLoading();
     },
-    [updateQuantity],
+    [startResultsLoading, updateQuantity],
   );
 
   const handlePreview = useCallback((src: string, alt: string) => {
@@ -201,6 +201,7 @@ export function CatalogClient({
     displayedProducts.every((product) => cart[product.id] !== undefined);
 
   function toggleSelectAllVisible() {
+    startResultsLoading();
     setCart((prev) => {
       const next = { ...prev };
       if (allVisibleSelected) {

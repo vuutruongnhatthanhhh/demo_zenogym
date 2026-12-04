@@ -40,6 +40,7 @@ export function QuickQuoteClient({
     categoryCounts,
     seriesOptions,
     productsLoading,
+    startResultsLoading,
     displayedProducts,
     handleFactoryChange,
     handleCategoryChange,
@@ -63,8 +64,11 @@ export function QuickQuoteClient({
   }, []);
 
   const toggleSelected = useCallback(
-    (productId: string, checked: boolean) => updateQuantity(productId, checked ? 1 : 0),
-    [updateQuantity]
+    (productId: string, checked: boolean) => {
+      updateQuantity(productId, checked ? 1 : 0);
+      startResultsLoading();
+    },
+    [startResultsLoading, updateQuantity]
   );
 
   const totalItems = Object.values(cart).reduce((sum, q) => sum + q, 0);
