@@ -26,6 +26,23 @@ export function usdToVnd(usd: number, rate: number): number {
   return usd * rate;
 }
 
+// The default quoted unit price (VND) for a product — wholesale markup,
+// converted at the current rate, rounded if the admin turned rounding on.
+export function defaultWholesaleVnd(factoryPriceUsd: number, settings: PricingSettings): number {
+  const wholesaleUsd = computePricesUsd(factoryPriceUsd, settings).wholesaleUsd;
+  return roundWholesaleVnd(usdToVnd(wholesaleUsd, settings.usdToVndRate), settings);
+}
+
+// Only these settings feed into a quote line's saved unit price — cost and
+// retail markups are always computed live from the current settings.
+export function affectsWholesalePrice(a: PricingSettings, b: PricingSettings): boolean {
+  return (
+    a.wholesaleMarkupPercent !== b.wholesaleMarkupPercent ||
+    a.usdToVndRate !== b.usdToVndRate ||
+    a.roundWholesalePrice !== b.roundWholesalePrice
+  );
+}
+
 const WHOLESALE_ROUNDING_STEP = 500_000;
 const MIN_WHOLESALE_ROUNDING_STEP = 1_000;
 

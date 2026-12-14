@@ -54,7 +54,11 @@ export function PricingSettingsClient({ initialSettings }: { initialSettings: Pr
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Có lỗi xảy ra");
-      toast.success("Đã lưu cấu hình giá");
+      toast.success(
+        data.repricedQuotes > 0
+          ? `Đã lưu cấu hình giá và cập nhật giá ${data.repricedQuotes} báo giá đã lưu`
+          : "Đã lưu cấu hình giá"
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Lưu cấu hình thất bại");
     } finally {

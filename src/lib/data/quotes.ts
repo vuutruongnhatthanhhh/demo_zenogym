@@ -2,6 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getQuoteCodesByAdmin, getQuoteCodeByCode } from "@/lib/data/quote-codes";
 import { getContractNoteTemplate } from "@/lib/data/contract-note-template";
 import { getQuotePartyInfo, type QuotePartyInfo } from "@/lib/pdf/party-info";
+import { defaultWholesaleVnd, type PricingSettings } from "@/lib/pricing";
 import type { QuoteLineItem, QuoteRequest, QuoteRequestItem, QuoteStatus } from "@/lib/types";
 
 interface QuoteRow {
@@ -304,6 +305,51 @@ export async function saveQuotePricing(
     .maybeSingle();
   if (error) throw error;
   return data ? mapQuote(data) : undefined;
+}
+
+// Saved quotes (drafts and ones already sent) store a snapshot unit price per
+// line. When the admin changes the pricing settings, recompute every line
+// from its factory price so old quotes follow the new prices too. Lines with
+// no known factory price (very old data) are left untouched.
+export async function repriceSavedQuotes(settings: PricingSettings): Promise<number> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("quotes")
+    .select("id, items, quoted_items, quoted_total")
+    .not("quoted_items", "is", null);
+  if (error) throw error;
+
+  const rows = (data ?? []) as Pick<QuoteRow, "id" | "items" | "quoted_items" | "quoted_total">[];
+  const updates: { id: string; quotedItems: QuoteLineItem[]; quotedTotal: number }[] = [];
+
+  for (const row of rows) {
+    const lines = row.quoted_items ?? [];
+    if (lines.length === 0) continue;
+    const factoryPriceById = new Map((row.items ?? []).map((item) => [item.productId, item.price]));
+
+    let changed = false;
+    const quotedItems = lines.map((line) => {
+      const factoryPriceUsd = line.factoryPriceUsd ?? factoryPriceById.get(line.productId);
+      if (factoryPriceUsd === undefined) return line;
+      const unitPrice = defaultWholesaleVnd(factoryPriceUsd, settings);
+      if (unitPrice === line.unitPrice && line.factoryPriceUsd !== undefined) return line;
+      changed = true;
+      return { ...line, unitPrice, factoryPriceUsd };
+    });
+    const quotedTotal = quotedItems.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+    if (changed || quotedTotal !== row.quoted_total) updates.push({ id: row.id, quotedItems, quotedTotal });
+  }
+
+  const BATCH = 10;
+  for (let i = 0; i < updates.length; i += BATCH) {
+    const results = await Promise.all(
+      updates.slice(i, i + BATCH).map((u) =>
+        admin.from("quotes").update({ quoted_items: u.quotedItems, quoted_total: u.quotedTotal }).eq("id", u.id)
+      )
+    );
+    for (const { error: updateError } of results) if (updateError) throw updateError;
+  }
+  return updates.length;
 }
 
 export async function markQuoteSent(id: string): Promise<QuoteRequest | undefined> {
